@@ -28,6 +28,8 @@ jobs:
         with:
           platform: windows
           generated-code: 'false'
+      - name: Test WireGuard import
+        run: flutter test test/features/profile/data/wireguard_conf_import_test.dart test/features/profile/data/profile_repository_test.dart
       - name: Build portable development candidate
         run: make windows-zip-release
       - name: Collect and hash the candidate

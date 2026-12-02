@@ -9,6 +9,7 @@ import 'package:hiddify/features/profile/data/profile_data_mapper.dart';
 import 'package:hiddify/features/profile/data/profile_data_source.dart';
 import 'package:hiddify/features/profile/data/profile_parser.dart';
 import 'package:hiddify/features/profile/data/profile_path_resolver.dart';
+import 'package:hiddify/features/profile/data/wireguard_conf_import.dart';
 import 'package:hiddify/features/profile/model/profile_entity.dart';
 import 'package:hiddify/features/profile/model/profile_failure.dart';
 import 'package:hiddify/features/profile/model/profile_sort_enum.dart';
@@ -252,9 +253,19 @@ class ProfileRepositoryImpl with ExceptionHandler, InfraLogger implements Profil
         final file = _profilePathResolver.file(id);
         final tempFile = _profilePathResolver.tempFile(id);
         try {
-          await tempFile.writeAsString(content);
+          final WireGuardImport? wireguard;
+          try {
+            wireguard = parseWireGuardConf(content);
+          } on WireGuardImportException catch (error) {
+            throw ProfileFailure.invalidConfig(error.message);
+          }
+          final normalized = wireguard?.json ?? content;
+          final effectiveOverride = wireguard != null && (userOverride?.name?.trim().isEmpty ?? true)
+              ? (userOverride ?? const UserOverride()).copyWith(name: 'WireGuard')
+              : userOverride;
+          await tempFile.writeAsString(normalized);
           final task = _profileParser
-              .addLocal(id: id, content: content, tempFilePath: tempFile.path, userOverride: userOverride)
+              .addLocal(id: id, content: normalized, tempFilePath: tempFile.path, userOverride: effectiveOverride)
               .flatMap(
                 (profEntity) =>
                     validateConfig(
