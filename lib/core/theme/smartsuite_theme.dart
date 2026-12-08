@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:hiddify/core/theme/theme_extensions.dart';
 import 'package:hiddify/core/preferences/preferences_provider.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:path/path.dart' as p;
@@ -40,7 +41,11 @@ class SmartPalette {
     );
     final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(6));
     final base = ThemeData(useMaterial3: true, colorScheme: scheme, fontFamily: 'Segoe UI',
-      scaffoldBackgroundColor: bg, dividerColor: line, visualDensity: VisualDensity.compact);
+      scaffoldBackgroundColor: bg, dividerColor: line, visualDensity: VisualDensity.compact,
+      extensions: <ThemeExtension<dynamic>>[
+        ConnectionButtonTheme(idleColor: muted, connectedColor: ok),
+      ],
+    );
     return base.copyWith(
       appBarTheme: AppBarTheme(backgroundColor: head, foregroundColor: fg, elevation: 0,
         surfaceTintColor: Colors.transparent, scrolledUnderElevation: 0),
