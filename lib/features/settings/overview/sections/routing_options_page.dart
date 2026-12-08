@@ -1,3 +1,4 @@
+import 'package:hiddify/core/logger/diagnostic_journal.dart';
 import 'dart:async';
 
 import 'package:circle_flags/circle_flags.dart';
@@ -30,11 +31,13 @@ class RoutingOptionsPage extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    useMemoized(() => diagnosticJournal.event(DiagnosticEvent.routingEnter));
     final t = ref.watch(translationsProvider).requireValue;
     final rules = ref.watch(rulesNotifierProvider);
 
     useMemoized(() {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
+        diagnosticJournal.event(DiagnosticEvent.routingFirstFrame, value: rules.length);
         if (routeRule != null && context.mounted) {
           await ref.read(rulesNotifierProvider.notifier).importRulesFromDeepLink(routeRule!);
         }
@@ -512,7 +515,10 @@ class _PinnedOptions extends ConsumerWidget {
           selected: ref.watch(ConfigOptions.defaultProxy),
           choices: DefaultProxy.values,
           present: (value) => value.present(t),
-          onSelected: ref.read(ConfigOptions.defaultProxy.notifier).update,
+          onSelected: (value) {
+            diagnosticJournal.event(DiagnosticEvent.defaultProxySelected, value: value.index);
+            ref.read(ConfigOptions.defaultProxy.notifier).update(value);
+          },
           describe: (value) => value.describe(t),
         ),
         divider,
