@@ -8,9 +8,9 @@ import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
 enum DiagnosticEvent {
-  runStart, heartbeat, uiStallRecovered, suppressedRecords, navigation,
+  runStart, previousRunUnclosed, runExitRequested, runExitReady, nativeCrashObserved, heartbeat, uiStallRecovered, suppressedRecords, navigation,
   routingEnter, routingFirstFrame, rulesReadBegin, rulesReadEnd, rulesReadFailed,
-  ruleWriteBegin, ruleWriteEnd, ruleWriteFailed, defaultProxySelected,
+  ruleAction, ruleWriteBegin, ruleWriteEnd, ruleWriteFailed, defaultProxySelected,
   connectionToggle, reconnectRequested, connectionAbort, serverSelectionRequested,
   serverChanged, serverHealthChanged, bootstrapBegin, bootstrapEnd, bootstrapError,
   engineEvent, applicationEvent, applicationError, reportRequested
@@ -65,7 +65,11 @@ class DiagnosticJournal {
       if (build != null && RegExp(r'^[a-fA-F0-9]{7,40}$').hasMatch(build)) _build = build;
       _clock.start();
       _healthy = true;
+      final previousUnclosed = _previousRunUnclosed();
       _write(DiagnosticEvent.runStart, Level.INFO, _Source.boot, flush: true);
+      if (previousUnclosed) {
+        _write(DiagnosticEvent.previousRunUnclosed, Level.WARNING, _Source.boot, flush: true);
+      }
       if (observeRoot) _subscription = Logger.root.onRecord.listen(recordLog);
       if (heartbeat) {
         _timer = Timer.periodic(const Duration(seconds: 5), (_) {
@@ -80,6 +84,41 @@ class DiagnosticJournal {
       }
     } catch (_) {
       _healthy = false;
+    }
+  }
+
+  // Read only a bounded tail, not the entire previous run. A missing exit
+  // marker is evidence of an unclosed session, not proof of a crash or a hang.
+  bool _previousRunUnclosed() {
+    try {
+      final file = _file(0);
+      if (!file.existsSync() || file.lengthSync() == 0) return false;
+      final reader = file.openSync();
+      final length = reader.lengthSync();
+      final start = length > 16384 ? length - 16384 : 0;
+      List<int> bytes;
+      try {
+        reader.setPositionSync(start);
+        bytes = reader.readSync(length - start);
+      } finally {
+        reader.closeSync();
+      }
+      final lines = const LineSplitter().convert(utf8.decode(bytes, allowMalformed: true));
+      String? previousSession;
+      for (final line in lines.reversed) {
+        try {
+          final data = jsonDecode(line);
+          if (data is! Map || data['schema'] != 1 || data['session'] is! String) continue;
+          previousSession ??= data['session'] as String;
+          if (data['session'] != previousSession) break;
+          if (data['event'] == DiagnosticEvent.runExitReady.name) return false;
+        } catch (_) {
+          // A forced termination can leave an incomplete final JSON line.
+        }
+      }
+      return previousSession != null;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -110,7 +149,7 @@ class DiagnosticJournal {
     final id = tag.isEmpty ? 0 : _servers[tag] ?? (_servers.length < 256
       ? _servers.putIfAbsent(tag, () => _servers.length + 1) : 0);
     if (_server != id) {
-      event(DiagnosticEvent.serverChanged, value: id, detail: _server ?? 0);
+      event(DiagnosticEvent.serverChanged, value: id, detail: _server ?? 0, flag: _serverHealthy);
       _server = id;
     }
     if (_serverHealthy != healthy) {
@@ -134,8 +173,22 @@ class DiagnosticJournal {
   static final _other = RegExp(r'\boutbound/(?:selector|urltest|vless|vmess|trojan|shadowsocks|socks|http)\[');
   static final _timing = RegExp(r'initialized in (\d{1,9})ms');
 
+  static const _errorTypes = [
+    'TimeoutException', 'FileSystemException', 'StateError', 'FormatException',
+    'ArgumentError', 'RangeError', 'UnsupportedError', 'TypeError', 'FlutterError',
+    'GrpcError', 'SocketException', 'HandshakeException'
+  ];
+  static const _sourceFiles = [
+    'bootstrap.dart', 'routing_options_page.dart', 'rules_notifier.dart',
+    'connection_notifier.dart', 'hiddify_core_service.dart', 'active_proxy_notifier.dart',
+    'routing_config_notifier.dart', 'window_notifier.dart', 'config_option_repository.dart',
+    'profile_repository.dart', 'profile_parser.dart', 'app.dart'
+  ];
+  static final _frame = RegExp(r'package:hiddify/[a-zA-Z0-9_/]+/([a-zA-Z0-9_]+\.dart):(\d{1,7}):\d+');
+
   void recordLog(LogRecord record) {
-    if (_directory == null || (record.level < _floor && record.level < Level.WARNING)) return;
+    if (_directory == null) return;
+    if (!record.loggerName.startsWith('boot.') && record.level < _floor && record.level < Level.WARNING) return;
     final name = record.loggerName;
     final source = name.startsWith('boot.') ? _Source.boot
       : name == 'core.core' ? _Source.core
@@ -200,8 +253,21 @@ class DiagnosticJournal {
         cause: cause, outbound: outbound, match: match, rule: rule, action: action,
         connection: int.tryParse(_connectionId.firstMatch(raw)?.group(1) ?? ''), flush: severe);
     } else {
+      final errorType = severe ? _errorTypes.indexOf(record.error?.runtimeType.toString() ?? '') : -1;
+      int? fileIndex;
+      int? lineNumber;
+      if (severe && record.stackTrace != null) {
+        for (final frame in _frame.allMatches(record.stackTrace.toString())) {
+          final index = _sourceFiles.indexOf(frame.group(1) ?? '');
+          if (index < 0) continue;
+          fileIndex = index;
+          lineNumber = int.tryParse(frame.group(2) ?? '');
+          break;
+        }
+      }
       _write(severe ? DiagnosticEvent.applicationError : DiagnosticEvent.applicationEvent,
-        record.level, source, cause: cause, action: action, flush: severe);
+        record.level, source, cause: cause, action: action, flush: severe,
+        value: severe ? errorType : null, detail: fileIndex, rule: lineNumber);
     }
   }
 
