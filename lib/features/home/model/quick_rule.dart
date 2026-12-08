@@ -99,9 +99,16 @@ List<Rule> planQuickRule(List<Rule> current, {
     domains: !application && !includeSubdomains ? [value] : [],
     domainSuffixes: !application && includeSubdomains ? [value] : [],
   );
-  result.insert(result.length - 1, added);
-  for (var i = 0; i < result.length; i++) {
-    result[i].listOrder = i;
+  final index = result.length - 1;
+  // Earlier rules keep their original protobuf field presence and bytes.
+  // Validate their effective order rather than silently normalizing them.
+  for (var i = 0; i < current.length; i++) {
+    if (current[i].listOrder != i) {
+      throw const QuickRuleError('Порядок правил изменён. Проверьте расширенные правила.');
+    }
   }
+  added.listOrder = index;
+  result.insert(index, added);
+  result.last.listOrder = index + 1;
   return result;
 }

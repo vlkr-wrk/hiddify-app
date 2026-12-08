@@ -26,6 +26,24 @@ void main() {
     expect(next.last.listOrder, 2);
     expect(RouteRule(rules: original).writeToBuffer(), before);
   });
+  test('preserves explicit zero and nonzero order bytes in earlier rules', () {
+    final original = [
+      Rule(name: 'LAN', enabled: true, outbound: Outbound.direct, ipCidrs: ['10.0.0.0/8'])..listOrder = 0,
+      Rule(name: 'existing', enabled: true, outbound: Outbound.proxy, domains: ['other.example.com'])..listOrder = 1,
+      catchall()..listOrder = 2,
+    ];
+    final next = planQuickRule(original, target: 'example.com', application: false, includeSubdomains: false, outbound: Outbound.proxy);
+    for (var i = 0; i < 2; i++) {
+      expect(next[i].writeToBuffer(), original[i].writeToBuffer());
+    }
+    expect(next[2].listOrder, 2);
+    expect(next[3].listOrder, 3);
+    expect(original.last.listOrder, 2);
+  });
+  test('rejects inconsistent stored order instead of changing earlier rules', () {
+    final original = [catchall()..listOrder = 2];
+    expect(() => planQuickRule(original, target: 'example.com', application: false, includeSubdomains: false, outbound: Outbound.proxy), throwsA(isA<QuickRuleError>()));
+  });
   test('reject overlap and missing catchall', () {
     final original = [Rule(name: 'protected', enabled: true, outbound: Outbound.direct, domainSuffixes: ['example.com']), catchall()];
     expect(() => planQuickRule(original, target: 'api.example.com', application: false, includeSubdomains: false, outbound: Outbound.proxy), throwsA(isA<QuickRuleError>()));
