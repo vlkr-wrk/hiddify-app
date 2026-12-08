@@ -1,3 +1,5 @@
+import 'package:hiddify/core/model/environment.dart';
+import 'package:hiddify/features/crash_report/widget/local_diagnostics_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:hiddify/core/preferences/actions_at_closing.dart';
 import 'package:hiddify/core/router/dialog/widgets/action_at_closing_dialog.dart';
@@ -68,11 +70,11 @@ class DialogNotifier extends _$DialogNotifier {
   }
 
   Future<void> showCrashReport() async {
-    return await _show<void>(const CrashReportDialog());
+    return await _show<void>(Environment.isSmartSplitWindows ? const LocalDiagnosticsDialog() : const CrashReportDialog());
   }
 
   Future<void> showReportProblem() async {
-    return await _show<void>(const ReportProblemDialog());
+    return await _show<void>(Environment.isSmartSplitWindows ? const LocalDiagnosticsDialog() : const ReportProblemDialog());
   }
 
   Future<void> showSortProfiles() async {
