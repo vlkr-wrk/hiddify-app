@@ -23,12 +23,13 @@ bool readAnalyticsEnabled(SharedPreferences preferences) {
 class AnalyticsController extends _$AnalyticsController with AppLogger {
   @override
   Future<bool> build() async {
-    return readAnalyticsEnabled(_preferences);
+    return !Environment.isSmartSplitWindows && readAnalyticsEnabled(_preferences);
   }
 
   SharedPreferences get _preferences => ref.read(sharedPreferencesProvider).requireValue;
 
   Future<void> enableAnalytics() async {
+    if (Environment.isSmartSplitWindows) return;
     if (state case AsyncData(value: final enabled)) {
       loggy.debug("enabling analytics");
       state = const AsyncLoading();
