@@ -38,6 +38,22 @@ void main() {
     expect(next.first.processPaths, [r'C:\Apps\Test.exe']);
     expect(next.first.processNames, isEmpty);
   });
+  test('API auth is allowed only for the selected loopback port', () {
+    final config = {'experimental': {'clash_api': {'external_controller': '127.0.0.1:16756', 'secret': 'synthetic-only'}}};
+    expect(extractLocalApiSecret(config, 16756), 'synthetic-only');
+    expect(() => extractLocalApiSecret(config, 16757), throwsFormatException);
+    expect(() => extractLocalApiSecret({'experimental': {'clash_api': {'external_controller': '0.0.0.0:16756', 'secret': 'synthetic-only'}}}, 16756), throwsFormatException);
+  });
+  test('application observation is limited to exact process path', () {
+    final proxies = {'proxies': {'wg': {'type': 'WireGuard'}}};
+    final connections = {'connections': [
+      {'metadata':{'host':'example.com','processPath':r'C:\Apps\Test.exe'},'chains':['wg']},
+      {'metadata':{'host':'other.example.com','processPath':r'C:\Other\Test.exe'},'chains':['wg']},
+      {'metadata':{'host':'ignored.example.com'},'chains':['wg']},
+    ]};
+    final rows = classifyConnections(r'C:\Apps\Test.exe', false, proxies, connections, application: true);
+    expect(rows.map((r) => r.host), ['example.com']);
+  });
   test('diagnosis scopes hosts and does not infer a selector route', () {
     final proxies = {'proxies': {'wg': {'type': 'WireGuard'}, 'select': {'type':'Selector'}}};
     final connections = {'connections': [
