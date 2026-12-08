@@ -1,3 +1,4 @@
+import 'package:hiddify/core/logger/diagnostic_journal.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -154,6 +155,7 @@ class ConnectionNotifier extends _$ConnectionNotifier with AppLogger {
   }
 
   Future<void> toggleConnection() async {
+    diagnosticJournal.event(DiagnosticEvent.connectionToggle);
     final haptic = ref.read(hapticServiceProvider.notifier);
     if (state case AsyncError()) {
       await haptic.lightImpact();
@@ -177,6 +179,7 @@ class ConnectionNotifier extends _$ConnectionNotifier with AppLogger {
   }
 
   Future<void> reconnect(ProfileEntity? profile) async {
+    diagnosticJournal.event(DiagnosticEvent.reconnectRequested);
     if (state case AsyncData(:final value) when value.isRunning) {
       if (profile == null) {
         loggy.info("no active profile, disconnecting");
@@ -195,6 +198,7 @@ class ConnectionNotifier extends _$ConnectionNotifier with AppLogger {
   }
 
   Future<void> abortConnection() async {
+    diagnosticJournal.event(DiagnosticEvent.connectionAbort);
     if (state case AsyncData(:final value)) {
       switch (value) {
         case Connected() || Waiting() || NoAvailableProxies() || Connecting() || HotReloading():
