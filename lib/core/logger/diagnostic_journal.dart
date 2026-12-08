@@ -366,34 +366,7 @@ class DiagnosticJournal {
       }
       if (raw['flag'] is bool) data['flag'] = raw['flag'];
       final build = raw['build'];
-      if (build is String && RegExp(r'^[a-fA-F0-9]{7,40}
-    if (_directory == null) throw StateError('Diagnostic journal unavailable');
-    event(DiagnosticEvent.reportRequested);
-    final output = StringBuffer();
-    for (var i = archiveCount; i >= 0; i--) {
-      final file = _file(i);
-      if (!file.existsSync()) continue;
-      if (file.lengthSync() > maxFileBytes) continue;
-      for (final line in const LineSplitter().convert(utf8.decode(file.readAsBytesSync(), allowMalformed: true))) {
-        final record = _reportRecord(line);
-        if (record != null) output.writeln(jsonEncode(record));
-      }
-    }
-    if (output.isEmpty) throw StateError('No diagnostic records');
-    final report = File(p.join(_directory!.path, 'local-report.jsonl'));
-    await report.writeAsString(output.toString(), flush: true);
-    return report;
-  }
-
-  Future<void> close() async {
-    _timer?.cancel();
-    await _subscription?.cancel();
-    _directory = null;
-    _healthy = false;
-    _clock.stop();
-  }
-}
-).hasMatch(build)) data['build'] = build;
+      if (build is String && RegExp(r'^[a-fA-F0-9]{7,40}$').hasMatch(build)) data['build'] = build;
       if (_Cause.values.any((e) => e.name == raw['cause'])) data['cause'] = raw['cause'];
       if (_Outbound.values.any((e) => e.name == raw['outbound'])) data['outbound'] = raw['outbound'];
       if (_Match.values.any((e) => e.name == raw['match'])) data['match'] = raw['match'];
