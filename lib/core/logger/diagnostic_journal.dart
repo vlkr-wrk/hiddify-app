@@ -66,6 +66,7 @@ class DiagnosticJournal {
       _clock.start();
       _healthy = true;
       final previousUnclosed = _previousRunUnclosed();
+      _separateInterruptedLine();
       _write(DiagnosticEvent.runStart, Level.INFO, _Source.boot, flush: true);
       if (previousUnclosed) {
         _write(DiagnosticEvent.previousRunUnclosed, Level.WARNING, _Source.boot, flush: true);
@@ -120,6 +121,20 @@ class DiagnosticJournal {
     } catch (_) {
       return false;
     }
+  }
+
+  void _separateInterruptedLine() {
+    final file = _file(0);
+    if (!file.existsSync() || file.lengthSync() == 0) return;
+    final reader = file.openSync();
+    int last;
+    try {
+      reader.setPositionSync(reader.lengthSync() - 1);
+      last = reader.readByteSync();
+    } finally {
+      reader.closeSync();
+    }
+    if (last != 10) file.writeAsStringSync('\n', mode: FileMode.append, flush: true);
   }
 
   void setLevel(Level level) => _floor = level;
@@ -328,6 +343,67 @@ class DiagnosticJournal {
 
   // Explicit local report only. Raw core logs and native crash dumps are
   // deliberately excluded. Read a bounded snapshot of the structured journal.
+  // Re-validate the schema on export. Truncated and foreign lines are not
+  // copied, nor are unexpected fields. No raw core log is ever read here.
+  static Map<String, dynamic>? _reportRecord(String line) {
+    try {
+      final raw = jsonDecode(line);
+      if (raw is! Map<String, dynamic> || raw['schema'] != 1) return null;
+      final data = <String, dynamic>{'schema': 1};
+      for (final field in ['utc', 'session']) {
+        final value = raw[field];
+        if (value is! String || DateTime.tryParse(value) == null) return null;
+        data[field] = DateTime.parse(value).toUtc().toIso8601String();
+      }
+      if (!['INFO', 'DEBUG', 'TRACE', 'WARN', 'ERROR'].contains(raw['level'])) return null;
+      if (!_Source.values.any((e) => e.name == raw['source'])) return null;
+      if (!DiagnosticEvent.values.any((e) => e.name == raw['event'])) return null;
+      for (final field in ['level', 'source', 'event']) {
+        data[field] = raw[field];
+      }
+      for (final field in ['seq', 'elapsedMs', 'value', 'detail', 'rule', 'connection']) {
+        if (raw[field] is int) data[field] = raw[field];
+      }
+      if (raw['flag'] is bool) data['flag'] = raw['flag'];
+      final build = raw['build'];
+      if (build is String && RegExp(r'^[a-fA-F0-9]{7,40}
+    if (_directory == null) throw StateError('Diagnostic journal unavailable');
+    event(DiagnosticEvent.reportRequested);
+    final output = StringBuffer();
+    for (var i = archiveCount; i >= 0; i--) {
+      final file = _file(i);
+      if (!file.existsSync()) continue;
+      if (file.lengthSync() > maxFileBytes) continue;
+      for (final line in const LineSplitter().convert(utf8.decode(file.readAsBytesSync(), allowMalformed: true))) {
+        final record = _reportRecord(line);
+        if (record != null) output.writeln(jsonEncode(record));
+      }
+    }
+    if (output.isEmpty) throw StateError('No diagnostic records');
+    final report = File(p.join(_directory!.path, 'local-report.jsonl'));
+    await report.writeAsString(output.toString(), flush: true);
+    return report;
+  }
+
+  Future<void> close() async {
+    _timer?.cancel();
+    await _subscription?.cancel();
+    _directory = null;
+    _healthy = false;
+    _clock.stop();
+  }
+}
+).hasMatch(build)) data['build'] = build;
+      if (_Cause.values.any((e) => e.name == raw['cause'])) data['cause'] = raw['cause'];
+      if (_Outbound.values.any((e) => e.name == raw['outbound'])) data['outbound'] = raw['outbound'];
+      if (_Match.values.any((e) => e.name == raw['match'])) data['match'] = raw['match'];
+      if (_Action.values.any((e) => e.name == raw['action'])) data['action'] = raw['action'];
+      return data;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<File> exportReport() async {
     if (_directory == null) throw StateError('Diagnostic journal unavailable');
     event(DiagnosticEvent.reportRequested);
@@ -336,7 +412,10 @@ class DiagnosticJournal {
       final file = _file(i);
       if (!file.existsSync()) continue;
       if (file.lengthSync() > maxFileBytes) continue;
-      output.write(file.readAsStringSync());
+      for (final line in const LineSplitter().convert(utf8.decode(file.readAsBytesSync(), allowMalformed: true))) {
+        final record = _reportRecord(line);
+        if (record != null) output.writeln(jsonEncode(record));
+      }
     }
     if (output.isEmpty) throw StateError('No diagnostic records');
     final report = File(p.join(_directory!.path, 'local-report.jsonl'));
