@@ -31,7 +31,10 @@ class RoutingOptionsPage extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    useMemoized(() => diagnosticJournal.event(DiagnosticEvent.routingEnter));
+    useMemoized(() {
+      diagnosticJournal.event(DiagnosticEvent.routingEnter);
+      return true;
+    });
     final t = ref.watch(translationsProvider).requireValue;
     final rules = ref.watch(rulesNotifierProvider);
 
