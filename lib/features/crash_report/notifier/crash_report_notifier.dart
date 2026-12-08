@@ -1,3 +1,4 @@
+import 'package:hiddify/core/logger/diagnostic_journal.dart';
 import 'package:hiddify/core/model/environment.dart';
 import 'dart:async';
 import 'dart:io';
@@ -27,7 +28,10 @@ final crashReportNotifierProvider = NotifierProvider<CrashReportNotifier, CrashR
 class CrashReportNotifier extends Notifier<CrashReport?> {
   @override
   CrashReport? build() {
-    final crashes = ref.read(hiddifyCoreServiceProvider).core.coreCrashes.listen((_) => unawaited(_checkAfterCrash()));
+    final crashes = ref.read(hiddifyCoreServiceProvider).core.coreCrashes.listen((_) {
+      diagnosticJournal.event(DiagnosticEvent.nativeCrashObserved);
+      unawaited(_checkAfterCrash());
+    });
     ref.onDispose(crashes.cancel);
     return null;
   }
