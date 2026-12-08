@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - dev-001/smartsplitvpn-branding
+      - dev-001/smartsplitvpn-diagnostics
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   candidate:
-    if: github.repository == 'vlkr-wrk/hiddify-app' && github.ref == 'refs/heads/dev-001/smartsplitvpn-branding'
+    if: github.repository == 'vlkr-wrk/hiddify-app' && (github.ref == 'refs/heads/dev-001/smartsplitvpn-branding' || github.ref == 'refs/heads/dev-001/smartsplitvpn-diagnostics')
     runs-on: windows-latest
     timeout-minutes: 60
     env:
@@ -35,8 +36,8 @@ jobs:
       - name: Prepare pinned core
         shell: pwsh
         run: ./windows/scripts/prepare-smartsplit-core.ps1
-      - name: Test WireGuard import
-        run: flutter test test/features/profile/data/wireguard_conf_import_test.dart test/features/profile/data/profile_repository_test.dart
+      - name: Test WireGuard import and diagnostic journal
+        run: flutter test test/features/profile/data/wireguard_conf_import_test.dart test/features/profile/data/profile_repository_test.dart test/core/logger/diagnostic_journal_test.dart
       - name: Build native portable candidate
         shell: pwsh
         run: |
