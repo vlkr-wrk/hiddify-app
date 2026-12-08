@@ -1,3 +1,9 @@
+import 'dart:io';
+import 'package:hiddify/core/logger/diagnostic_journal.dart';
+import 'package:hiddify/features/settings/data/config_option_repository.dart';
+import 'package:hiddify/features/log/model/log_level.dart' as engine;
+import 'package:logging/logging.dart' as logging;
+import 'package:path/path.dart' as p;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -41,6 +47,9 @@ Future<void> lazyBootstrap(WidgetsBinding widgetsBinding, Environment env) async
   NativeSplash.preserve(widgetsBinding);
   // phase 1 — console and the in-memory history, before the folders are known
   logStart();
+  if (Environment.isSmartSplitWindows) {
+    diagnosticJournal.start(Directory(p.join(AppDirectories.getPortableDirectory().path, 'diagnostics')), build: Environment.commit);
+  }
   FlutterError.onError = Logger.logFlutterError;
   WidgetsBinding.instance.platformDispatcher.onError = Logger.logPlatformDispatcherError;
 
@@ -54,17 +63,28 @@ Future<void> lazyBootstrap(WidgetsBinding widgetsBinding, Environment env) async
 
   await _init("directories", () => container.read(appDirectoriesProvider.future));
   // phase 2 — the folders exist, so app.log can be opened
-  logAddFile(container.read(logPathResolverProvider).appFile().path);
-  openAppCrashStore(container.read(appDirectoriesProvider).requireValue.workingDir.path);
+  if (!Environment.isSmartSplitWindows) {
+    logAddFile(container.read(logPathResolverProvider).appFile().path);
+    openAppCrashStore(container.read(appDirectoriesProvider).requireValue.workingDir.path);
+  }
 
   final appInfo = await _init("app info", () => container.read(appInfoProvider.future));
   await _init("preferences", () => container.read(sharedPreferencesProvider.future));
+  if (Environment.isSmartSplitWindows) {
+    container.listen(ConfigOptions.logLevel, (_, next) {
+      diagnosticJournal.setLevel(switch (next) {
+        engine.LogLevel.trace => logging.Level.FINEST,
+        engine.LogLevel.debug => logging.Level.FINE,
+        _ => logging.Level.INFO,
+      });
+    }, fireImmediately: true);
+  }
   // The ring starts at a safe default and only now learns the size the user
   // picked, since nothing could be read from disk before this point.
   logRing.capacity = container.read(Preferences.logBufferSize);
 
   final enableAnalytics = await container.read(analyticsControllerProvider.future);
-  if (enableAnalytics) {
+  if (enableAnalytics && !Environment.isSmartSplitWindows) {
     await _init("analytics", () => container.read(analyticsControllerProvider.notifier).enableAnalytics());
   }
 
