@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:hiddify/core/model/environment.dart';
+import 'package:hiddify/core/theme/smartsuite_theme.dart';
 import 'package:hiddify/core/analytics/analytics_controller.dart';
 import 'package:hiddify/core/localization/locale_extensions.dart';
 import 'package:hiddify/core/localization/locale_preferences.dart';
@@ -94,6 +96,7 @@ class ThemeModePrefTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translationsProvider).requireValue;
 
+    if (Environment.isSmartSplitWindows) return const SmartAppearanceTile();
     final themeMode = ref.watch(themePreferencesProvider);
 
     return ListTile(

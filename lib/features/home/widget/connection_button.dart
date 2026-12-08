@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:hiddify/core/model/environment.dart';
+import 'package:hiddify/core/theme/smartsuite_theme.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
@@ -149,6 +150,8 @@ class ConnectionButton extends HookConsumerWidget {
     );
     if (Environment.isSmartSplitWindows) {
       final connected = look == _Look.connected && !degraded && !hopPending;
+      final appearance = ref.watch(smartAppearanceProvider);
+      final palette = Theme.of(context).brightness == Brightness.dark ? appearance.dark : appearance.light;
       final stopping = look == _Look.disconnecting;
       final label = switch (look) {
         _Look.loading => 'Проверяем состояние',
@@ -167,7 +170,7 @@ class ConnectionButton extends HookConsumerWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Icon(connected ? Icons.check_circle_outline : Icons.shield_outlined,
-              color: connected ? Theme.of(context).colorScheme.primary : null),
+              color: connected ? palette.ok : (degraded || hopPending) ? palette.warn : null),
             const Gap(8),
             Expanded(child: Text(label, style: Theme.of(context).textTheme.titleLarge)),
           ]),

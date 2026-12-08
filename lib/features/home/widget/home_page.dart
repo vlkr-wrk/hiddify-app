@@ -1,5 +1,6 @@
 import 'package:dartx/dartx.dart';
 import 'package:hiddify/core/model/environment.dart';
+import 'package:hiddify/core/theme/smartsuite_theme.dart';
 import 'package:hiddify/features/home/widget/smart_split_home.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
@@ -51,6 +52,7 @@ class HomePage extends HookConsumerWidget {
           ],
         ),
         actions: [
+          if (Environment.isSmartSplitWindows) IconButton(tooltip: 'Оформление', icon: const Icon(Icons.palette_outlined), onPressed: () => showSmartAppearance(context)),
           // IconButton(
           //     onPressed: () => const QuickSettingsRoute().push(context),
           //     icon: const Icon(FluentIcons.options_24_filled),

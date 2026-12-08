@@ -18,6 +18,8 @@ import 'package:hiddify/core/router/dialog/dialog_notifier.dart';
 import 'package:hiddify/core/router/go_router/go_router_notifier.dart';
 import 'package:hiddify/core/router/go_router/helper/active_breakpoint_notifier.dart';
 import 'package:hiddify/core/theme/app_theme.dart';
+import 'package:hiddify/core/theme/smartsuite_theme.dart';
+import 'package:hiddify/core/model/environment.dart';
 import 'package:hiddify/core/theme/theme_preferences.dart';
 import 'package:hiddify/core/utils/low_battery.dart';
 import 'package:hiddify/core/widget/ambient_motion.dart';
@@ -69,6 +71,7 @@ class App extends HookConsumerWidget with WidgetsBindingObserver, PresLogger {
     final locale = ref.watch(localePreferencesProvider);
     final themeMode = ref.watch(themePreferencesProvider);
     final theme = AppTheme(themeMode, locale.preferredFontFamily);
+    final smart = Environment.isSmartSplitWindows ? ref.watch(smartAppearanceProvider) : null;
     final upgrader = ref.watch(upgraderProvider);
     final activeBreakpoint = Breakpoint(context).activeBreakpoint;
 
@@ -171,9 +174,9 @@ class App extends HookConsumerWidget with WidgetsBindingObserver, PresLogger {
                   supportedLocales: AppLocaleUtils.supportedLocales,
                   localizationsDelegates: appLocalizationsDelegates,
                   debugShowCheckedModeBanner: false,
-                  themeMode: themeMode.flutterThemeMode,
-                  theme: theme.lightTheme(lightColorScheme),
-                  darkTheme: theme.darkTheme(darkColorScheme),
+                  themeMode: smart?.mode ?? themeMode.flutterThemeMode,
+                  theme: smart?.light.theme() ?? theme.lightTheme(lightColorScheme),
+                  darkTheme: smart?.dark.theme() ?? theme.darkTheme(darkColorScheme),
                   title: Constants.appName,
                   builder: (context, child) {
                     final theme = Theme.of(context);
