@@ -1,4 +1,6 @@
 import 'package:dartx/dartx.dart';
+import 'package:hiddify/core/model/environment.dart';
+import 'package:hiddify/features/home/widget/smart_split_home.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hiddify/core/app_info/app_info_provider.dart';
@@ -74,7 +76,7 @@ class HomePage extends HookConsumerWidget {
       ),
       // The sky and the map are drawn once into their own layer: a ripple or a label changing on
       // the page no longer redraws the whole map image under it.
-      body: Stack(
+      body: Environment.isSmartSplitWindows ? const SmartSplitHome() : Stack(
         fit: StackFit.expand,
         children: [
           RepaintBoundary(

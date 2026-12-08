@@ -7,6 +7,9 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:hiddify/core/directories/directories_provider.dart';
+import 'package:hiddify/features/connection/model/connection_status.dart';
+import 'package:hiddify/features/connection/notifier/connection_notifier.dart';
+import 'package:hiddify/features/home/model/quick_rule.dart';
 import 'package:hiddify/core/localization/translations.dart';
 import 'package:hiddify/core/model/region.dart';
 import 'package:hiddify/core/notification/in_app_notification_controller.dart';
@@ -202,6 +205,58 @@ class RulesNotifier extends _$RulesNotifier with AppLogger {
       for (final builtin in missing) builtin.rule..enabled = builtin.enabledByDefault,
       ...rules,
     ]);
+  }
+
+  /// Quick changes are saved while disconnected until hot reload passes regression.
+  /// Save a verified backup before replacing the file; publish state after readback.
+  void saveQuickRule({
+    required String target,
+    required bool application,
+    required bool includeSubdomains,
+    required Outbound outbound,
+  }) {
+    if (ref.read(connectionNotifierProvider).asData?.value is! Disconnected) {
+      throw const QuickRuleError('Сначала отключите VPN.');
+    }
+    final next = planQuickRule(state,
+      target: target, application: application,
+      includeSubdomains: includeSubdomains, outbound: outbound);
+    if (!file.existsSync()) {
+      throw const QuickRuleError('Сначала сохраните исходный набор правил.');
+    }
+    final previous = file.readAsBytesSync();
+    final bytes = RouteRule(rules: next).writeToBuffer();
+    final stamp = DateTime.now().microsecondsSinceEpoch.toString();
+    final backup = File(file.path + '.quick-backup-' + stamp);
+    final pending = File(file.path + '.quick-pending-' + stamp);
+    var replacing = false;
+    diagnosticJournal.event(DiagnosticEvent.ruleWriteBegin, value: next.length);
+    try {
+      backup.writeAsBytesSync(previous, flush: true);
+      if (!listEquals(backup.readAsBytesSync(), previous)) {
+        throw StateError('backup verification failed');
+      }
+      pending.writeAsBytesSync(bytes, flush: true);
+      if (!listEquals(pending.readAsBytesSync(), bytes) ||
+          !listEquals(file.readAsBytesSync(), previous)) {
+        throw StateError('concurrent change or staging error');
+      }
+      replacing = true;
+      pending.renameSync(file.path);
+      if (!listEquals(file.readAsBytesSync(), bytes)) {
+        throw StateError('rule verification failed');
+      }
+      state = next;
+      diagnosticJournal.event(DiagnosticEvent.ruleWriteEnd, value: next.length);
+    } catch (_) {
+      if (replacing && backup.existsSync()) {
+        backup.copySync(file.path);
+      }
+      diagnosticJournal.event(DiagnosticEvent.ruleWriteFailed);
+      throw const QuickRuleError('Не удалось сохранить правила. Проверьте резервную копию.');
+    } finally {
+      if (pending.existsSync()) pending.deleteSync();
+    }
   }
 
   /// A new rule goes first, so it's checked before every other rule.
