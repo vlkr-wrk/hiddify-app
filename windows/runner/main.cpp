@@ -10,7 +10,7 @@
 bool SendAppLinkToInstance(const std::wstring &title)
 {
   // Find our exact window
-  HWND hwnd = ::FindWindow(L"FLUTTER_RUNNER_WIN32_WINDOW", title.c_str());
+  HWND hwnd = ::FindWindow(L"SMARTSPLITVPN_RUNNER_WIN32_WINDOW", title.c_str());
 
   if (hwnd)
   {
@@ -49,24 +49,30 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command)
 {
 
+  // Do not touch the shared upstream service when the original GUI is active.
+  // This guard is not a substitute for deployment-level service/IPC isolation.
+  if (::FindWindow(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Hiddify") != nullptr) {
+    ::MessageBoxW(nullptr, L"Close Hiddify before starting SmartSplitVPN.", L"SmartSplitVPN", MB_OK | MB_ICONWARNING);
+    return EXIT_FAILURE;
+  }
   // A launch at login (the Run key, the Startup folder shortcut or the MSIX startup task) can
   // find a copy that another of those entries already started. Showing that copy's window, as a
   // second launch by hand does, would undo a silent start, so this one just leaves.
   if (wcsstr(command_line, L"--autostart") != nullptr &&
-      ::FindWindow(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Hiddify") != nullptr)
+      ::FindWindow(L"SMARTSPLITVPN_RUNNER_WIN32_WINDOW", L"SmartSplitVPN") != nullptr)
   {
     return EXIT_SUCCESS;
   }
 
   // Replace "example" with the generated title found as parameter of `window.Create` in this file.
   // You may ignore the result if you need to create another window.
-  if (SendAppLinkToInstance(L"Hiddify"))
+  if (SendAppLinkToInstance(L"SmartSplitVPN"))
   {
     return EXIT_SUCCESS;
   }
 
-  HANDLE hMutexInstance = CreateMutex(NULL, TRUE, L"HiddifyMutex");
-  HWND handle = FindWindowA(NULL, "Hiddify");
+  HANDLE hMutexInstance = CreateMutex(NULL, TRUE, L"SmartSplitVPNMutex");
+  HWND handle = FindWindowA("SMARTSPLITVPN_RUNNER_WIN32_WINDOW", "SmartSplitVPN");
 
   if (GetLastError() == ERROR_ALREADY_EXISTS)
   {
@@ -78,7 +84,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     std::vector<std::string> command_line_arguments = GetCommandLineArguments();
     project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
     FlutterWindow window(project);
-    if (window.SendAppLinkToInstance(L"Hiddify"))
+    if (window.SendAppLinkToInstance(L"SmartSplitVPN"))
     {
       return false;
     }
@@ -114,7 +120,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
-  if (!window.Create(L"Hiddify", origin, size))
+  if (!window.Create(L"SmartSplitVPN", origin, size))
   {
     return EXIT_FAILURE;
   }

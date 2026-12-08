@@ -1,3 +1,4 @@
+import 'package:hiddify/core/model/environment.dart';
 import 'package:hiddify/core/preferences/preferences_provider.dart';
 import 'package:hiddify/gen/translations.g.dart';
 import 'package:hiddify/utils/custom_loggers.dart';
@@ -10,7 +11,7 @@ class LocalePreferences extends _$LocalePreferences with AppLogger {
   @override
   AppLocale build() {
     final persisted = ref.watch(sharedPreferencesProvider).requireValue.getString("locale");
-    if (persisted == null) return AppLocaleUtils.findDeviceLocale();
+    if (persisted == null) return Environment.isSmartSplitWindows ? AppLocale.ru : AppLocaleUtils.findDeviceLocale();
     // keep backward compatibility with chinese after changing zh to zh_CN
     if (persisted == "zh") {
       return AppLocale.zhCn;

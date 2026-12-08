@@ -30,6 +30,11 @@ class AppDirectories extends _$AppDirectories with InfraLogger {
         workingDir: Directory(paths?["working"]! as String),
         tempDir: Directory(paths?["temp"]! as String),
       );
+    } else if (PlatformUtils.isWindows && Environment.isSmartSplitWindows) {
+      final portableDir = await getSmartSplitDirectory();
+      final temp = Directory(p.join(portableDir.path, 'temp'));
+      await temp.create(recursive: true);
+      dirs = (baseDir: portableDir, workingDir: portableDir, tempDir: temp);
     } else if (PlatformUtils.isWindows &&
         Environment.isPortable &&
         await checkDirectoryAccess(getPortableDirectory())) {
@@ -69,6 +74,8 @@ class AppDirectories extends _$AppDirectories with InfraLogger {
     }
     if (PlatformUtils.isIOS || PlatformUtils.isMacOS) {
       return await getLibraryDirectory();
+    } else if (PlatformUtils.isWindows && Environment.isSmartSplitWindows) {
+      return await getSmartSplitDirectory();
     } else if (PlatformUtils.isWindows &&
         Environment.isPortable &&
         await checkDirectoryAccess(getPortableDirectory())) {
@@ -80,9 +87,17 @@ class AppDirectories extends _$AppDirectories with InfraLogger {
     return await getApplicationDocumentsDirectory();
   }
 
+  static Future<Directory> getSmartSplitDirectory() async {
+    final dir = getPortableDirectory();
+    if (!await checkDirectoryAccess(dir)) {
+      throw FileSystemException('SmartSplitVPN data directory is not writable', dir.path);
+    }
+    return dir;
+  }
+
   static Directory getPortableDirectory() {
     final exeDir = File(Platform.resolvedExecutable).parent;
-    return Directory(p.join(exeDir.path, 'hiddify_portable_data'));
+    return Directory(p.join(exeDir.path, Environment.isSmartSplitWindows ? 'smartsplitvpn_data' : 'hiddify_portable_data'));
   }
 
   static Future<bool> checkDirectoryAccess(Directory dir) async {

@@ -1,3 +1,15 @@
+# SmartSplitVPN — development fork
+
+Noncommercial adaptation of [Hiddify](https://github.com/hiddify/hiddify-app).
+Upstream copyright, [license](LICENSE.md) and source attribution are retained.
+This Windows development branch retains WireGuard import, adds distinct application
+identity, icon, portable data directory, Russian default locale and pinned core.
+Upstream self-updates and automatic connection restoration are disabled for the candidate.
+Privileged service and IPC isolation are not yet accepted. Do not install or run
+alongside an active Hiddify VPN. No production or app-store release is authorized.
+
+---
+
 <div dir="ltr" align=center>
 
 [**فارسی 🇮🇷**](README_fa.md) / [**Русский 🇷🇺**](README_ru.md) / [**简体中文 🇨🇳**](README_cn.md) / [**日本語 🇯🇵**](README_ja.md) / [**Português-BR 🇧🇷**](README_br.md)

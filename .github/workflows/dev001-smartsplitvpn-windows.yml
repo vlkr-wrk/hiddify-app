@@ -1,0 +1,75 @@
+name: SmartSplitVPN Windows candidate
+on:
+  push:
+    branches:
+      - dev-001/smartsplitvpn-branding
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: smartsplitvpn-windows
+  cancel-in-progress: false
+jobs:
+  candidate:
+    if: github.repository == 'vlkr-wrk/hiddify-app' && github.ref == 'refs/heads/dev-001/smartsplitvpn-branding'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      IS_GITHUB_ACTIONS: 1
+      CHANNEL: dev
+      SENTRY_DSN: ''
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e
+        with:
+          flutter-version: 3.38.5
+          channel: stable
+          cache: true
+      - name: Generate project code
+        shell: pwsh
+        run: |
+          make common-prepare
+          if ($LASTEXITCODE -ne 0) { throw 'Code generation failed' }
+      - name: Prepare pinned core
+        shell: pwsh
+        run: ./windows/scripts/prepare-smartsplit-core.ps1
+      - name: Test WireGuard import
+        run: flutter test test/features/profile/data/wireguard_conf_import_test.dart test/features/profile/data/profile_repository_test.dart
+      - name: Build native portable candidate
+        shell: pwsh
+        run: |
+          $short = $env:GITHUB_SHA.Substring(0,7)
+          flutter build windows --release --target lib/main.dart --dart-define=portable=true --dart-define=smartsplitvpn=true --dart-define="commit=$short"
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+      - name: Verify and package
+        shell: pwsh
+        run: |
+          $tree = 'build/windows/x64/runner/Release'
+          $app = Get-Item "$tree/SmartSplitVPN.exe"
+          if ($app.VersionInfo.ProductName -ne 'SmartSplitVPN' -or $app.VersionInfo.FileDescription -ne 'SmartSplitVPN' -or (Test-Path "$tree/Hiddify.exe")) { throw 'Incorrect application identity' }
+          $lock = Get-Content windows/scripts/smartsplit-core-lock.json -Raw | ConvertFrom-Json
+          foreach ($f in $lock.files.PSObject.Properties) {
+            if ((Get-FileHash (Join-Path $tree $f.Name)).Hash -ne $f.Value) { throw "Packaged core mismatch: $($f.Name)" }
+          }
+          foreach ($f in 'data/app.so','data/icudtl.bin','data/flutter_assets/assets/images/tray_icon.ico') {
+            if (!(Test-Path (Join-Path $tree $f) -PathType Leaf)) { throw "Missing $f" }
+          }
+          if ((Get-FileHash "$tree/data/flutter_assets/assets/images/tray_icon.ico").Hash -ne (Get-FileHash assets/images/tray_icon.ico).Hash) { throw 'Tray resource mismatch' }
+          New-Item -ItemType Directory -Path candidate,stage/SmartSplitVPN -Force | Out-Null
+          Copy-Item "$tree/*" stage/SmartSplitVPN -Recurse
+          Copy-Item LICENSE.md,README.md stage/SmartSplitVPN
+          Compress-Archive -Path stage/SmartSplitVPN -DestinationPath candidate/SmartSplitVPN-Windows-x64-UNSIGNED.zip
+          $sha = (Get-FileHash candidate/SmartSplitVPN-Windows-x64-UNSIGNED.zip).Hash
+          "$sha  SmartSplitVPN-Windows-x64-UNSIGNED.zip" | Set-Content candidate/SHA256SUMS.txt -Encoding ascii
+          "Source commit: $env:GITHUB_SHA" | Set-Content candidate/BUILD-INFO.txt -Encoding ascii
+          "Core revision: $($lock.revision)" | Add-Content candidate/BUILD-INFO.txt -Encoding ascii
+          "Unsigned development candidate; not an accepted production release." | Add-Content candidate/BUILD-INFO.txt -Encoding ascii
+      - uses: actions/upload-artifact@v6
+        with:
+          name: smartsplitvpn-windows-unsigned
+          path: candidate/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

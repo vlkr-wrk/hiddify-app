@@ -18,11 +18,15 @@ Future<SharedPreferences> sharedPreferences(Ref ref) async {
 
   logger.debug("initializing preferences");
   try {
-    if (PlatformUtils.isWindows && Environment.isPortable) SharedPreferences.setPrefix('portable.');
+    if (PlatformUtils.isWindows && Environment.isSmartSplitWindows) {
+      SharedPreferences.setPrefix('smartsplitvpn.');
+    } else if (PlatformUtils.isWindows && Environment.isPortable) {
+      SharedPreferences.setPrefix('portable.');
+    }
     sharedPreferences = await SharedPreferences.getInstance();
   } catch (e) {
     logger.error("error initializing preferences", e);
-    if (!Platform.isWindows && !Platform.isLinux) {
+    if (Environment.isSmartSplitWindows || (!Platform.isWindows && !Platform.isLinux)) {
       rethrow;
     }
     // https://github.com/flutter/flutter/issues/89211
