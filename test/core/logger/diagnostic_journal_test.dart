@@ -43,6 +43,29 @@ void main() {
     expect(files.every((f) => f.lengthSync() <= 1024), isTrue);
     expect(File('${dir.path}/journal-v1.jsonl').readAsStringSync(), contains('"value":79'));
   });
+  test('restart records missing exit marker and skips a truncated or foreign line', () async {
+    journal.event(DiagnosticEvent.routingEnter);
+    await journal.close();
+    final live = File('${dir.path}/journal-v1.jsonl');
+    live.writeAsStringSync('{"password":"SECRET" }\n{"incomplete":', mode: FileMode.append);
+    journal = DiagnosticJournal(maxFileBytes: 1024, archiveCount: 2);
+    journal.start(dir, observeRoot: false, heartbeat: false);
+    final text = (await journal.exportReport()).readAsStringSync();
+    expect(text, contains('previousRunUnclosed'));
+    expect(text, isNot(contains('SECRET')));
+    expect(text, isNot(contains('incomplete')));
+    for (final line in const LineSplitter().convert(text)) {
+      expect(jsonDecode(line), isA<Map<String, dynamic>>());
+    }
+  });
+  test('orderly exit marker does not imply an unclosed session', () async {
+    journal.event(DiagnosticEvent.runExitReady);
+    await journal.close();
+    journal = DiagnosticJournal(maxFileBytes: 1024, archiveCount: 2);
+    journal.start(dir, observeRoot: false, heartbeat: false);
+    final text = (await journal.exportReport()).readAsStringSync();
+    expect(text, isNot(contains('previousRunUnclosed')));
+  });
   test('debug floor excludes trace but preserves errors', () async {
     journal.setLevel(Level.FINE);
     journal.recordLog(LogRecord(Level.FINEST, 'trace', 'core.core'));
