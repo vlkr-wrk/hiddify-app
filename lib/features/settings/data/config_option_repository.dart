@@ -1,3 +1,4 @@
+import 'package:hiddify/core/model/environment.dart';
 import 'dart:convert';
 
 import 'package:dartx/dartx.dart';
@@ -54,7 +55,7 @@ abstract class ConfigOptions {
   // static final blockAds = PreferencesNotifier.create<bool, bool>("block-ads", false);
   static final logLevel = PreferencesNotifier.create<LogLevel, String>(
     "log-level",
-    LogLevel.warn,
+    Environment.isSmartSplitWindows ? LogLevel.debug : LogLevel.warn,
     mapFrom: LogLevel.values.byName,
     mapTo: (value) => value.name,
   );
