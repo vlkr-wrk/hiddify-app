@@ -1,3 +1,4 @@
+import 'package:hiddify/core/logger/diagnostic_journal.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -167,7 +168,16 @@ class RulesNotifier extends _$RulesNotifier with AppLogger {
       state = _withBuiltins(file.existsSync() ? state : []);
       await _updateFile();
     });
-    return _withBuiltins(file.existsSync() ? RouteRule.fromBuffer(file.readAsBytesSync()).rules : []);
+    diagnosticJournal.event(DiagnosticEvent.rulesReadBegin);
+    final timer = Stopwatch()..start();
+    try {
+      final rules = _withBuiltins(file.existsSync() ? RouteRule.fromBuffer(file.readAsBytesSync()).rules : []);
+      diagnosticJournal.event(DiagnosticEvent.rulesReadEnd, value: rules.length, detail: timer.elapsedMilliseconds);
+      return rules;
+    } catch (_) {
+      diagnosticJournal.event(DiagnosticEvent.rulesReadFailed, detail: timer.elapsedMilliseconds);
+      rethrow;
+    }
   }
 
   /// Every built-in rule once, with the app's content and the user's switch and place; the ones missing go
@@ -196,6 +206,7 @@ class RulesNotifier extends _$RulesNotifier with AppLogger {
 
   /// A new rule goes first, so it's checked before every other rule.
   Future<void> addRule(Rule rule) async {
+    diagnosticJournal.event(DiagnosticEvent.ruleWriteBegin, detail: 1);
     assert(rule.hasName() && rule.hasOutbound());
     rule.enabled = true;
     state = _updateListOrder([rule, ...state]);
@@ -205,6 +216,7 @@ class RulesNotifier extends _$RulesNotifier with AppLogger {
   /// A copy of a rule, placed right after the original and open to any change: the way to tailor a
   /// built-in rule, which itself cannot be edited. Returns the copy's list order.
   Future<int> duplicateRule(int listOrder) async {
+    diagnosticJournal.event(DiagnosticEvent.ruleWriteBegin, detail: 2);
     final current = state;
     final index = current.indexWhere((element) => element.listOrder == listOrder);
     if (index == -1) return listOrder;
@@ -219,6 +231,7 @@ class RulesNotifier extends _$RulesNotifier with AppLogger {
   }
 
   Future<void> updateRule(Rule rule) async {
+    diagnosticJournal.event(DiagnosticEvent.ruleWriteBegin, detail: 3);
     final current = state;
     final index = current.indexWhere((element) => element.listOrder == rule.listOrder);
     if (index == -1) return;
@@ -228,12 +241,14 @@ class RulesNotifier extends _$RulesNotifier with AppLogger {
   }
 
   Future<void> deleteRule(int listOrder) async {
+    diagnosticJournal.event(DiagnosticEvent.ruleWriteBegin, detail: 4);
     final current = state;
     state = _updateListOrder(current.where((element) => element.listOrder != listOrder).toList());
     await _updateFile();
   }
 
   Future<void> reorder(int oldIndex, int newIndex) async {
+    diagnosticJournal.event(DiagnosticEvent.ruleWriteBegin, detail: 5);
     final current = state;
     final rule = current.removeAt(oldIndex);
     current.insert(oldIndex < newIndex ? newIndex - 1 : newIndex, rule);
@@ -242,6 +257,7 @@ class RulesNotifier extends _$RulesNotifier with AppLogger {
   }
 
   Future<void> updateEnabled(bool enabled, int listOrder) async {
+    diagnosticJournal.event(DiagnosticEvent.ruleWriteBegin, detail: 6);
     final current = state;
     current.firstWhere((rule) => rule.listOrder == listOrder).enabled = enabled;
     state = current.toList();
@@ -364,6 +380,7 @@ class RulesNotifier extends _$RulesNotifier with AppLogger {
   }
 
   Future<void> resetRules() async {
+    diagnosticJournal.event(DiagnosticEvent.ruleWriteBegin, detail: 7);
     if (await file.exists()) {
       await file.delete(recursive: true);
       state = _withBuiltins([]);
@@ -372,8 +389,16 @@ class RulesNotifier extends _$RulesNotifier with AppLogger {
 
   /// The list is always in its order: every change renumbers it or keeps each rule's place.
   Future<void> _updateFile() async {
-    await file.parent.create(recursive: true);
-    await file.writeAsBytes(RouteRule(rules: state).writeToBuffer());
+    final timer = Stopwatch()..start();
+    diagnosticJournal.event(DiagnosticEvent.ruleWriteBegin, value: state.length);
+    try {
+      await file.parent.create(recursive: true);
+      await file.writeAsBytes(RouteRule(rules: state).writeToBuffer());
+      diagnosticJournal.event(DiagnosticEvent.ruleWriteEnd, value: state.length, detail: timer.elapsedMilliseconds);
+    } catch (_) {
+      diagnosticJournal.event(DiagnosticEvent.ruleWriteFailed, detail: timer.elapsedMilliseconds);
+      rethrow;
+    }
   }
 
   List<Rule> _updateListOrder(List<Rule> rules) {
