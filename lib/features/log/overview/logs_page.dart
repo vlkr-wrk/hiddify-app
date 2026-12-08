@@ -1,3 +1,4 @@
+import 'package:hiddify/core/model/environment.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -119,7 +120,9 @@ class _LogsPageState extends ConsumerState<LogsPage> with PresLogger {
             iconSize: 20,
           ),
           IconButton(
-            onPressed: () => ref.read(bottomSheetsNotifierProvider.notifier).showLogsShare(),
+            onPressed: () => Environment.isSmartSplitWindows
+                ? ref.read(dialogNotifierProvider.notifier).showReportProblem()
+                : ref.read(bottomSheetsNotifierProvider.notifier).showLogsShare(),
             icon: const Icon(FluentIcons.share_20_regular),
             tooltip: t.common.share,
             iconSize: 20,
