@@ -1,3 +1,4 @@
+import 'package:hiddify/core/logger/diagnostic_journal.dart';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -146,6 +147,7 @@ class WindowNotifier extends _$WindowNotifier with AppLogger {
   }
 
   Future<void> exit() async {
+    diagnosticJournal.event(DiagnosticEvent.runExitRequested);
     // A system VPN belongs to macOS and remains connected after the UI quits.
     // The Disconnect action still explicitly stops it and disables on demand.
     if (!ref.read(hiddifyCoreServiceProvider).core.persistsAfterAppExit) {
@@ -163,6 +165,7 @@ class WindowNotifier extends _$WindowNotifier with AppLogger {
       loggy.warning("error stopping the core on quit", e);
     });
     await trayManager.destroy();
+    diagnosticJournal.event(DiagnosticEvent.runExitReady);
     await windowManager.destroy();
   }
 }
