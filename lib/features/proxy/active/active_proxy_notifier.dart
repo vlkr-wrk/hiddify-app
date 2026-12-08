@@ -1,3 +1,4 @@
+import 'package:hiddify/core/logger/diagnostic_journal.dart';
 import 'dart:async';
 
 import 'package:dio/dio.dart';
@@ -136,7 +137,9 @@ class MainOutboundsNotifier extends _$MainOutboundsNotifier with AppLogger {
           // The first event is the core service's cached list, sent even when
           // the call fails; only a later one shows the stream really works.
           if (++received > 1) _resubscribeDelay = _minResubscribeDelay;
-          _handleConnectionHaptic(_activeOf(list, ref.read(ConfigOptions.chainStatus)).urlTestDelay);
+          final active = _activeOf(list, ref.read(ConfigOptions.chainStatus));
+          diagnosticJournal.observeOutbound(active.tag, active.urlTestDelay, ConnectionConst.isValidDelay(active.urlTestDelay));
+          _handleConnectionHaptic(active.urlTestDelay);
         })
         .doOnDone(() {
           // gRPC ends the stream when its connection drops, e.g. once iOS suspends
@@ -234,6 +237,7 @@ class ActiveProxyNotifier extends _$ActiveProxyNotifier with AppLogger {
 
   /// Hands [mainGroup]'s choice to the lowest-delay group.
   Future<void> switchToLowest(String mainGroup) async {
+    diagnosticJournal.event(DiagnosticEvent.serverSelectionRequested);
     await ref.read(hapticServiceProvider.notifier).lightImpact();
     await ref.read(proxyRepositoryProvider).selectProxy(mainGroup, lowestGroupTag).map((_) => true).getOrElse((err) {
       loggy.warning("error switching to lowest", err);
