@@ -1,3 +1,4 @@
+import 'package:hiddify/core/model/environment.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -51,7 +52,7 @@ class CrashReportNotifier extends Notifier<CrashReport?> {
     _checked = true;
     if (!ref.read(Preferences.introCompleted)) return;
     final workingDir = ref.read(appDirectoriesProvider).requireValue.workingDir;
-    await _dropStaleCrashes(workingDir);
+    if (!Environment.isSmartSplitWindows) await _dropStaleCrashes(workingDir);
     final app = appCrashReports(workingDir);
     for (var attempt = 0; attempt < 3; attempt++) {
       try {
