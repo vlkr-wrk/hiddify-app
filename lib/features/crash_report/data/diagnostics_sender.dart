@@ -28,7 +28,7 @@ class DiagnosticsSender {
   final AppInfoEntity? Function() _appInfo;
 
   /// Whether a build can upload at all: one without a DSN (a debug or a local build) cannot.
-  static bool get available => Environment.sentryDSN.isNotEmpty;
+  static bool get available => !Environment.isSmartSplitWindows && Environment.sentryDSN.isNotEmpty;
 
   /// Sentry's own limit for one attachment; a larger one is left out of the event without a word,
   /// so such a report is not sent at all and the user is pointed at email or Telegram instead.
