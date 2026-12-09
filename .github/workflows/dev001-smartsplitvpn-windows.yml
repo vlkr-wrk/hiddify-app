@@ -39,7 +39,7 @@ jobs:
         shell: pwsh
         run: ./windows/scripts/prepare-smartsplit-core.ps1
       - name: Test WireGuard import and diagnostic journal
-        run: flutter test test/features/profile/data/wireguard_conf_import_test.dart test/features/profile/data/profile_repository_test.dart test/core/logger/diagnostic_journal_test.dart test/features/home/quick_rule_test.dart test/core/theme/smartsuite_theme_test.dart
+        run: flutter test test/features/profile/data/wireguard_conf_import_test.dart test/features/profile/data/profile_repository_test.dart test/core/logger/diagnostic_journal_test.dart test/features/home/quick_rule_test.dart test/core/theme/smartsuite_theme_test.dart test/features/connection/model/startup_connection_test.dart
       - name: Build native portable candidate
         shell: pwsh
         run: |

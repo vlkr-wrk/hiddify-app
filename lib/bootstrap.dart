@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:convert';
 import 'package:hiddify/core/logger/diagnostic_journal.dart';
 import 'package:hiddify/features/settings/data/config_option_repository.dart';
 import 'package:hiddify/features/log/model/log_level.dart' as engine;
@@ -31,6 +32,7 @@ import 'package:hiddify/features/auto_start/notifier/auto_start_notifier.dart';
 import 'package:hiddify/features/chain/model/chain_enum.dart';
 import 'package:hiddify/features/chain/notifier/chain_profile_notifier.dart';
 import 'package:hiddify/features/connection/notifier/connection_notifier.dart';
+import 'package:hiddify/features/connection/model/startup_connection.dart';
 import 'package:hiddify/features/log/data/log_data_providers.dart';
 import 'package:hiddify/features/profile/data/profile_data_providers.dart';
 import 'package:hiddify/features/profile/notifier/active_profile_notifier.dart';
@@ -154,7 +156,9 @@ Future<void> lazyBootstrap(WidgetsBinding widgetsBinding, Environment env) async
 
   if (!kIsWeb) {
     if (PlatformUtils.isDesktop) {
-      if (!Environment.isSmartSplitWindows) {
+      if (Environment.isSmartSplitWindows) {
+        unawaited(_restoreSmartDesktop(container, '${appInfo.version}+${appInfo.buildNumber}'));
+      } else {
         await _safeInit(
           "restore previous connection",
           () => container.read(connectionNotifierProvider.notifier).restoreConnectionOnStartup(),
@@ -191,6 +195,36 @@ Future<void> lazyBootstrap(WidgetsBinding widgetsBinding, Environment env) async
   // if that screen never comes
   unawaited(Future<void>.delayed(const Duration(seconds: 5), NativeSplash.remove));
   // SentryFlutter.s(DateTime.now().toUtc());
+}
+
+/// Restore only the user's existing intent. An update trial waits for the
+/// exact local manager acceptance receipt, without blocking the first frame.
+Future<void> _restoreSmartDesktop(ProviderContainer container, String version) async {
+  try {
+    if (Platform.environment['SMARTSUITE_UPDATE_TRIAL'] == '1') {
+      final root = Platform.environment['LOCALAPPDATA'];
+      if (root == null || root.isEmpty) return;
+      final receipt = File(p.join(root, 'WorkspaceAI', 'Launcher', 'SmartSuiteUpdate', 'DEV-001.state.json'));
+      var accepted = false;
+      for (var attempt = 0; attempt < 60; attempt++) {
+        try {
+          if (await receipt.exists() && await receipt.length() <= 65536 &&
+              smartTrialAccepted(jsonDecode(await receipt.readAsString()), version)) {
+            accepted = true;
+            break;
+          }
+        } catch (_) {
+          // A missing or incomplete receipt never authorizes a connection.
+        }
+        await Future<void>.delayed(const Duration(seconds: 1));
+      }
+      if (!accepted) return;
+    }
+    await container.read(connectionNotifierProvider.future).timeout(const Duration(seconds: 15));
+    await container.read(connectionNotifierProvider.notifier).restoreConnectionOnStartup();
+  } catch (error, stack) {
+    Logger.bootstrap.warning('SmartSplitVPN recovery deferred', error, stack);
+  }
 }
 
 /// Opens the database now, so a database the app cannot read is caught here and

@@ -1,4 +1,5 @@
 import 'package:hiddify/core/logger/diagnostic_journal.dart';
+import 'package:hiddify/core/model/environment.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -33,6 +34,7 @@ part 'connection_notifier.g.dart';
 class ConnectionNotifier extends _$ConnectionNotifier with AppLogger {
   @override
   Stream<ConnectionStatus> build() async* {
+    ref.onDispose(() { _smartResumeEpoch++; _smartResumeTimer?.cancel(); });
     if (Platform.isIOS) {
       await _connectionRepo.setup().mapLeft((l) {
         loggy.error("error setting up connection repository", l);
@@ -67,7 +69,7 @@ class ConnectionNotifier extends _$ConnectionNotifier with AppLogger {
     yield* _connectionRepo.watchConnectionStatus().doOnData((event) {
       // A failed startup attempt is retried (see _restoreWithRetries): the user still wants to be
       // connected, and clearing it here made the first retry give up as if they had disconnected.
-      if (event case Disconnected(connectionFailure: final _?) when PlatformUtils.isDesktop && !_restoring) {
+      if (event case Disconnected(connectionFailure: final _?) when PlatformUtils.isDesktop && !_restoring && !Environment.isSmartSplitWindows) {
         Future.microtask(() => ref.read(Preferences.startedByUser.notifier).update(false));
       }
       // One call for every status buried failures at info, next to the ordinary
@@ -92,13 +94,53 @@ class ConnectionNotifier extends _$ConnectionNotifier with AppLogger {
 
   /// Restores the tunnel on desktop start when the user had it running before quitting,
   /// so a session started manually survives a reboot or an autostart login.
+  bool _smartRecoveryEnabled = false;
+  Timer? _smartResumeTimer;
+  int _smartResumeEpoch = 0;
+
+  /// Native Windows wake event, including when the window stays in the tray.
+  /// Allow the status stream to settle; never restart a running/unknown core.
+  void scheduleSmartResume() {
+    if (!Environment.isSmartSplitWindows || !_smartRecoveryEnabled) return;
+    final epoch = ++_smartResumeEpoch;
+    _smartResumeTimer?.cancel();
+    var checks = 0;
+    void schedule() {
+      _smartResumeTimer = Timer(Duration(seconds: checks == 0 ? 5 : 10), () async {
+        if (epoch != _smartResumeEpoch || !ref.read(Preferences.startedByUser)) return;
+        checks++;
+        try {
+          final stopped = ref.read(hiddifyCoreServiceProvider).currentState is CoreStopped;
+          if (stopped && state.valueOrNull is Disconnected && !_restoring && !_singleStart.isRunning) {
+            await restoreConnectionOnStartup();
+            return;
+          }
+        } catch (error, stack) {
+          loggy.warning('SmartSplitVPN wake recovery deferred', error, stack);
+        }
+        if (epoch == _smartResumeEpoch && checks < 3) schedule();
+      });
+    }
+    schedule();
+  }
+
   Future<void> restoreConnectionOnStartup() async {
+    if (Environment.isSmartSplitWindows) {
+      _smartRecoveryEnabled = true;
+      if (_restoring || _singleStart.isRunning) return;
+    }
     final startedByUser = ref.read(Preferences.startedByUser);
     final activeProfile = await ref.read(activeProfileProvider.future);
     // macOS can restore a running system VPN during core setup. Reconnecting
     // it here would unnecessarily stop and restart that tunnel.
     final coreStatus = ref.read(hiddifyCoreServiceProvider).currentState;
-    final shouldRestore = shouldRestoreConnectionOnStartup(
+    final shouldRestore = Environment.isSmartSplitWindows ? smartRecoveryAllowed(
+      startedByUser: ref.read(Preferences.startedByUser),
+      hasActiveProfile: activeProfile != null,
+      coreStopped: coreStatus is CoreStopped,
+      uiDisconnected: state.valueOrNull is Disconnected,
+      busy: _restoring || _singleStart.isRunning,
+    ) : shouldRestoreConnectionOnStartup(
       isDesktop: PlatformUtils.isDesktop,
       startedByUser: startedByUser,
       hasActiveProfile: activeProfile != null,
@@ -113,7 +155,7 @@ class ConnectionNotifier extends _$ConnectionNotifier with AppLogger {
       return;
     }
     loggy.info("restoring previous connection on startup");
-    await ref.read(Preferences.startedByUser.notifier).update(true);
+    if (!Environment.isSmartSplitWindows) await ref.read(Preferences.startedByUser.notifier).update(true);
     // Not awaited: the retries can take longer than bootstrap should wait.
     unawaited(_restoreWithRetries());
   }
@@ -147,6 +189,9 @@ class ConnectionNotifier extends _$ConnectionNotifier with AppLogger {
         }
         loggy.info("startup connect: attempt $attempt of $startupConnectAttempts");
       }
+      if (Environment.isSmartSplitWindows &&
+          (!ref.read(Preferences.startedByUser) || state.valueOrNull is! Disconnected ||
+              ref.read(hiddifyCoreServiceProvider).currentState is! CoreStopped || _singleStart.isRunning)) return;
       final isLast = attempt == startupConnectAttempts;
       final failure = await _connect(reportFailure: isLast, showWindowOnFailure: isLast);
       if (failure == null) return;
@@ -159,10 +204,15 @@ class ConnectionNotifier extends _$ConnectionNotifier with AppLogger {
     final haptic = ref.read(hapticServiceProvider.notifier);
     if (state case AsyncError()) {
       await haptic.lightImpact();
+      if (Environment.isSmartSplitWindows) {
+        _smartRecoveryEnabled = true;
+        await ref.read(Preferences.startedByUser.notifier).update(true);
+      }
       await _connect();
     } else if (state case AsyncData(:final value)) {
       switch (value) {
         case Disconnected():
+          if (Environment.isSmartSplitWindows) _smartRecoveryEnabled = true;
           await haptic.lightImpact();
           await ref.read(Preferences.startedByUser.notifier).update(true);
           await _connect();
@@ -291,7 +341,7 @@ class ConnectionNotifier extends _$ConnectionNotifier with AppLogger {
       if (err.toString().contains("panic")) {
         await Sentry.captureException(Exception(err.toString()));
       }
-      await startedByUser.update(false);
+      if (!Environment.isSmartSplitWindows) await startedByUser.update(false);
     }).run();
     return failure;
   }

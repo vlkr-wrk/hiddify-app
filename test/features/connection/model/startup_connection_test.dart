@@ -32,6 +32,26 @@ void main() {
     });
   });
 
+  group("SmartSplitVPN recovery", () {
+    bool allowed({bool intent = true, bool profile = true, bool stopped = true, bool idle = true, bool busy = false}) =>
+        smartRecoveryAllowed(startedByUser: intent, hasActiveProfile: profile, coreStopped: stopped, uiDisconnected: idle, busy: busy);
+
+    test("restores only a known stopped tunnel with existing user intent", () {
+      expect(allowed(), isTrue);
+      expect(allowed(intent: false), isFalse);
+      expect(allowed(profile: false), isFalse);
+      expect(allowed(stopped: false), isFalse);
+      expect(allowed(idle: false), isFalse);
+      expect(allowed(busy: true), isFalse);
+    });
+    test("trial requires exact accepted release", () {
+      expect(smartTrialAccepted({'schemaVersion': 1, 'phase': 'Accepted', 'current': '5.9.18+50918'}, '5.9.18+50918'), isTrue);
+      expect(smartTrialAccepted({'schemaVersion': 1, 'phase': 'Trial', 'current': '5.9.18+50918'}, '5.9.18+50918'), isFalse);
+      expect(smartTrialAccepted({'schemaVersion': 1, 'phase': 'Accepted', 'current': '5.9.17+50917'}, '5.9.18+50918'), isFalse);
+      expect(smartTrialAccepted(null, '5.9.18+50918'), isFalse);
+    });
+  });
+
   group("startup connect retries", () {
     test("tries at least three times", () {
       expect(startupConnectAttempts, greaterThanOrEqualTo(3));

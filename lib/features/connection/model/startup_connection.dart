@@ -17,3 +17,22 @@ const startupConnectAttempts = 3;
 /// The wait before startup attempt [attempt] (1-based); it grows so a slow network
 /// or service has time to come up.
 Duration startupConnectRetryDelay(int attempt) => Duration(seconds: 3 * (attempt - 1));
+
+
+/// A SmartSplitVPN recovery may only start a stopped tunnel. Unknown or
+/// transitional status is not evidence that another tunnel can be started.
+bool smartRecoveryAllowed({
+  required bool startedByUser,
+  required bool hasActiveProfile,
+  required bool coreStopped,
+  required bool uiDisconnected,
+  required bool busy,
+}) => startedByUser && hasActiveProfile && coreStopped && uiDisconnected && !busy;
+
+/// A managed trial stays disconnected until the local manager confirms startup.
+/// Only the exact accepted version is eligible to restore existing user intent.
+bool smartTrialAccepted(Object? state, String exactVersion) =>
+    state is Map &&
+    state['schemaVersion'] == 1 &&
+    state['phase'] == 'Accepted' &&
+    state['current'] == exactVersion;

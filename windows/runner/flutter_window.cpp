@@ -241,6 +241,12 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
         EndSession(hwnd);
       }
       return 0;
+    case WM_POWERBROADCAST:
+      if (!ending_session_ && session_channel_ &&
+          (wparam == PBT_APMRESUMEAUTOMATIC || wparam == PBT_APMRESUMESUSPEND)) {
+        session_channel_->InvokeMethod("powerResume", nullptr);
+      }
+      break;
     case WM_TIMER:
       if (wparam == kEndSessionTimer) {
         KillTimer(hwnd, kEndSessionTimer);
