@@ -100,7 +100,7 @@ class App extends HookConsumerWidget with WidgetsBindingObserver, PresLogger {
       });
       // the Telegram channel is offered a few days after the first use, then once a month,
       // some minutes into a run so it does not meet the update or crash report dialogs
-      final telegramOffer = Timer(_telegramOfferDelay, () async {
+      final telegramOffer = Environment.isSmartSplitWindows ? null : Timer(_telegramOfferDelay, () async {
         if (!ref.read(Preferences.introCompleted)) return;
         final now = DateTime.now();
         final firstUsed = ref.read(Preferences.firstUsedAt);
@@ -116,7 +116,7 @@ class App extends HookConsumerWidget with WidgetsBindingObserver, PresLogger {
       });
       return () {
         updateCheck.cancel();
-        telegramOffer.cancel();
+        telegramOffer?.cancel();
       };
     }, const []);
 

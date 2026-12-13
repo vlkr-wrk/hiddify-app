@@ -27,6 +27,8 @@ class AutoStartNotifier extends _$AutoStartNotifier with InfraLogger {
     final manager = local == null ? null : p.join(local, 'WorkspaceAI', 'Launcher', 'SmartSuiteUpdate', 'MANAGER.ps1');
     final managed = Environment.isSmartSplitWindows && isWindowsRegistry &&
         manager != null && windows != null && File(manager).existsSync();
+    final launcher = local == null ? null : p.join(local, 'WorkspaceAI', 'Launcher', 'SmartSuiteUpdate', 'SmartSuiteLauncher.exe');
+    final guiManaged = managed && launcher != null && File(launcher).existsSync();
     // An entry written by an older version has neither quotes nor --autostart: rewrite it, or
     // the switch shows off while Windows still launches it, and that launch shows the window.
     var legacyEntry = false;
@@ -37,12 +39,12 @@ class AutoStartNotifier extends _$AutoStartNotifier with InfraLogger {
     launchAtStartup.setup(
       appName: appInfo.name,
       // Quoted, as the Run key holds a command line and the path usually has a space in it.
-      appPath: managed ? '"${p.join(windows!, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')}"' :
+      appPath: guiManaged ? '"$launcher"' : managed ? '"${p.join(windows!, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')}"' :
           isWindowsRegistry ? '"${Platform.resolvedExecutable}"' : Platform.resolvedExecutable,
       packageName: packageName,
       // A second copy launched with it at login leaves the running app's window as it is
       // (windows/runner/main.cpp), so a silent start stays in the tray.
-      args: managed ? ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'RemoteSigned', '-File', '"$manager"', '-Mode', 'Launch', '-Product', 'DEV-001'] :
+      args: guiManaged ? const ['DEV-001', '--autostart'] : managed ? ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'RemoteSigned', '-File', '"$manager"', '-Mode', 'Launch', '-Product', 'DEV-001'] :
           Platform.isWindows ? const ['--autostart'] : const [],
     );
     if (legacyEntry) {

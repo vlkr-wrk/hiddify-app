@@ -164,6 +164,7 @@ class DialogNotifier extends _$DialogNotifier {
   }
 
   Future<void> showTelegramChannel() async {
+    if (Environment.isSmartSplitWindows) return;
     return await _show<void>(const TelegramChannelDialog());
   }
 
