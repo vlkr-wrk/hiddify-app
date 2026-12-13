@@ -6,6 +6,7 @@ import 'package:hiddify/core/model/environment.dart';
 import 'package:hiddify/core/preferences/general_preferences.dart';
 import 'package:hiddify/core/widget/ambient_motion.dart';
 import 'package:hiddify/features/connection/notifier/connection_notifier.dart';
+import 'package:hiddify/features/connection/model/startup_connection.dart';
 import 'package:hiddify/hiddifycore/hiddify_core_service_provider.dart';
 import 'package:hiddify/utils/utils.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -70,7 +71,12 @@ class WindowNotifier extends _$WindowNotifier with AppLogger {
     final position = ref.read(Preferences.windowPosition);
     final isWindowVisible = position != null && await checkWindowVisivility(position, size);
     loggy.debug("window state. position: ${isWindowVisible ? position : "centered"}");
-    final silentStart = ref.read(Preferences.silentStart);
+    final silentStart = smartSilentStart(
+      isSmartSplit: Environment.isSmartSplitWindows,
+      userPreference: ref.read(Preferences.silentStart),
+      autoStart: Platform.environment['SMARTSUITE_LAUNCH_AUTOSTART'] == '1',
+      trial: Platform.environment['SMARTSUITE_UPDATE_TRIAL'] == '1',
+    );
     loggy.debug("window state. silent start: ${silentStart ? "Enabled" : "Disabled"}");
 
     await windowManager.waitUntilReadyToShow(

@@ -52,6 +52,21 @@ void main() {
     });
   });
 
+  group("managed silent startup", () {
+    bool silent({bool smart = true, bool preference = false, bool auto = false, bool trial = false}) =>
+      smartSilentStart(isSmartSplit: smart, userPreference: preference, autoStart: auto, trial: trial);
+
+    test("login stays in tray but a trial is visible for health verification", () {
+      expect(silent(auto: true), isTrue);
+      expect(silent(auto: true, trial: true), isFalse);
+      expect(silent(preference: true, trial: true), isFalse);
+      expect(silent(), isFalse);
+      expect(silent(preference: true), isTrue);
+      expect(silent(smart: false, auto: true), isFalse);
+      expect(silent(smart: false, preference: true, trial: true), isTrue);
+    });
+  });
+
   group("startup connect retries", () {
     test("tries at least three times", () {
       expect(startupConnectAttempts, greaterThanOrEqualTo(3));

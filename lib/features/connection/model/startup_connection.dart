@@ -36,3 +36,12 @@ bool smartTrialAccepted(Object? state, String exactVersion) =>
     state['schemaVersion'] == 1 &&
     state['phase'] == 'Accepted' &&
     state['current'] == exactVersion;
+
+/// Managed login normally stays in the tray. A trial must expose its native
+/// window for the existing manager's startup health check.
+bool smartSilentStart({
+  required bool isSmartSplit,
+  required bool userPreference,
+  required bool autoStart,
+  required bool trial,
+}) => isSmartSplit ? !trial && (autoStart || userPreference) : userPreference;
