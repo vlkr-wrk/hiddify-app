@@ -1,3 +1,4 @@
+import 'package:hiddify/core/model/environment.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -234,7 +235,7 @@ class IntroPage extends HookConsumerWidget with PresLogger {
               onPressed: () async {
                 if (isStarting.value) return;
                 isStarting.value = true;
-                if (!ref.read(analyticsControllerProvider).requireValue) {
+                if (!Environment.isSmartSplitWindows && !ref.read(analyticsControllerProvider).requireValue) {
                   loggy.info("disabling analytics per user request");
                   try {
                     await ref.read(analyticsControllerProvider.notifier).disableAnalytics();
@@ -264,6 +265,7 @@ class IntroPage extends HookConsumerWidget with PresLogger {
       loggy.warning('Could not get the local country code based on timezone', e);
     }
 
+    if (Environment.isSmartSplitWindows) return;
     try {
       final DioHttpClient client = DioHttpClient(
         timeout: const Duration(seconds: 2),

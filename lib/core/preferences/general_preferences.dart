@@ -1,3 +1,4 @@
+import 'package:hiddify/core/model/environment.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:hiddify/core/logger/ring/log_ring.dart';
@@ -119,7 +120,7 @@ abstract class Preferences {
 
   static final dynamicNotification = PreferencesNotifier.create<bool, bool>("dynamic_notification", true);
 
-  static final autoCheckIp = PreferencesNotifier.create<bool, bool>("auto_check_ip", true);
+  static final autoCheckIp = PreferencesNotifier.create<bool, bool>("auto_check_ip", !Environment.isSmartSplitWindows);
 
   /// The beta channel: updates to pre-releases (a .dev tag, or one still a pre-release on GitHub)
   /// too, not only to stable releases.
