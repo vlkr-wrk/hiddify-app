@@ -85,8 +85,7 @@ Future<void> lazyBootstrap(WidgetsBinding widgetsBinding, Environment env) async
   // picked, since nothing could be read from disk before this point.
   logRing.capacity = container.read(Preferences.logBufferSize);
 
-  final enableAnalytics = await container.read(analyticsControllerProvider.future);
-  if (enableAnalytics && !Environment.isSmartSplitWindows) {
+  if (!Environment.isSmartSplitWindows && await container.read(analyticsControllerProvider.future)) {
     await _init("analytics", () => container.read(analyticsControllerProvider.notifier).enableAnalytics());
   }
 
@@ -192,7 +191,7 @@ Future<void> lazyBootstrap(WidgetsBinding widgetsBinding, Environment env) async
   runApp(
     UncontrolledProviderScope(
       container: container,
-      child: NativeSplash.cover(SentryUserInteractionWidget(child: const App())),
+      child: NativeSplash.cover(Environment.isSmartSplitWindows ? const App() : SentryUserInteractionWidget(child: const App())),
     ),
   );
 

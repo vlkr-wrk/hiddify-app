@@ -1,3 +1,4 @@
+import 'package:hiddify/core/model/environment.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hiddify/core/localization/translations.dart';
@@ -13,7 +14,7 @@ class NavBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final t = ref.watch(translationsProvider).requireValue;
-    final freeSwitch = ref.watch(freeSwitchNotifierProvider);
+    final freeSwitch = !Environment.isSmartSplitWindows && ref.watch(freeSwitchNotifierProvider);
 
     final textColor = theme.colorScheme.onSurface;
     return Padding(
@@ -22,7 +23,7 @@ class NavBar extends ConsumerWidget {
       ).copyWith(bottom: AddProfileModalConst.navBarBottomGap),
       child: Row(
         children: [
-          Row(
+          if (!Environment.isSmartSplitWindows) Row(
             key: const ValueKey('free'),
             children: [
               Text(t.common.free, style: theme.textTheme.titleMedium!.copyWith(color: textColor)),

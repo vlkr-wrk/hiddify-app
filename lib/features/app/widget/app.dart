@@ -72,7 +72,7 @@ class App extends HookConsumerWidget with WidgetsBindingObserver, PresLogger {
     final themeMode = ref.watch(themePreferencesProvider);
     final theme = AppTheme(themeMode, locale.preferredFontFamily);
     final smart = Environment.isSmartSplitWindows ? ref.watch(smartAppearanceProvider) : null;
-    final upgrader = ref.watch(upgraderProvider);
+    final upgrader = Environment.isSmartSplitWindows ? null : ref.watch(upgraderProvider);
     final activeBreakpoint = Breakpoint(context).activeBreakpoint;
 
     ref.listen(foregroundProfilesUpdateNotifierProvider, (_, _) {});
@@ -87,7 +87,7 @@ class App extends HookConsumerWidget with WidgetsBindingObserver, PresLogger {
         ref.read(crashReportNotifierProvider.notifier).checkOnStart();
       });
       // outside a store, a new release is offered once a day, a while after the start
-      final updateCheck = Timer(const Duration(seconds: 20), () async {
+      final updateCheck = Environment.isSmartSplitWindows ? null : Timer(const Duration(seconds: 20), () async {
         final release = await ref.read(appUpdateNotifierProvider.notifier).checkOnStart();
         if (release == null) return;
         await ref
@@ -115,7 +115,7 @@ class App extends HookConsumerWidget with WidgetsBindingObserver, PresLogger {
         await ref.read(dialogNotifierProvider.notifier).showTelegramChannel();
       });
       return () {
-        updateCheck.cancel();
+        updateCheck?.cancel();
         telegramOffer?.cancel();
       };
     }, const []);
@@ -154,7 +154,7 @@ class App extends HookConsumerWidget with WidgetsBindingObserver, PresLogger {
     final decorate =
         animate && !lowBattery && !(PlatformUtils.isDesktop && (lifecycle == AppLifecycleState.inactive || !focused));
     useEffect(() {
-      allowAmbientMotion(decorate);
+      allowAmbientMotion(!Environment.isSmartSplitWindows && decorate);
       return null;
     }, [decorate]);
     ref.listen(connectionNotifierProvider, (previous, next) {

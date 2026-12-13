@@ -1,3 +1,4 @@
+import 'package:hiddify/core/model/environment.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -26,7 +27,7 @@ class AddProfileModal extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isLoading = ref.watch(addProfileNotifierProvider).isLoading;
     final currentWidget = ref.watch(addProfilePageNotifierProvider);
-    ref.listen(freeSwitchNotifierProvider, (_, _) {});
+    if (!Environment.isSmartSplitWindows) ref.listen(freeSwitchNotifierProvider, (_, _) {});
     // On Android TV the sheet serves the page a phone sends a link to, while it is open; each
     // link waits for the user to import it here.
     if (ref.watch(isAndroidTvProvider).valueOrNull ?? false) {
@@ -98,7 +99,7 @@ class AddProfileOptions extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // final isLoadingProfile = ref.watch(addProfileNotifierProvider).isLoading;
-    final freeSwitch = ref.watch(freeSwitchNotifierProvider);
+    final freeSwitch = !Environment.isSmartSplitWindows && ref.watch(freeSwitchNotifierProvider);
     final isTv = ref.watch(isAndroidTvProvider).valueOrNull ?? false;
     // a TV has no camera to scan with, so it has the desktop's three buttons
     final threeButtons = PlatformUtils.isDesktop || isTv;

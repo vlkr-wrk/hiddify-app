@@ -1,3 +1,4 @@
+import 'package:hiddify/core/model/environment.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -118,8 +119,8 @@ class AboutPage extends HookConsumerWidget {
               ...conditionalTiles,
               if (conditionalTiles.isNotEmpty) const Divider(),
               ListTile(
-                title: Text(t.pages.about.reportProblem),
-                subtitle: Text(t.pages.about.reportProblemMsg),
+                title: Text(Environment.isSmartSplitWindows ? 'Локальная диагностика' : t.pages.about.reportProblem),
+                subtitle: Text(Environment.isSmartSplitWindows ? 'Отчёт сохраняется на устройстве' : t.pages.about.reportProblemMsg),
                 trailing: const Icon(FluentIcons.chat_warning_24_regular),
                 onTap: () async {
                   await ref.read(dialogNotifierProvider.notifier).showReportProblem();
@@ -132,7 +133,7 @@ class AboutPage extends HookConsumerWidget {
                   await UriUtils.tryLaunch(Uri.parse(Constants.githubUrl));
                 },
               ),
-              ListTile(
+              if (!Environment.isSmartSplitWindows) ListTile(
                 title: Text(t.pages.about.telegramChannel),
                 trailing: const Icon(FluentIcons.open_24_regular),
                 onTap: () async {
@@ -141,6 +142,11 @@ class AboutPage extends HookConsumerWidget {
                     Uri.parse(Constants.telegramChannelUrl),
                   );
                 },
+              ),
+              if (Environment.isSmartSplitWindows) ListTile(
+                title: const Text('Лицензия исходного ПО'),
+                trailing: const Icon(FluentIcons.open_24_regular),
+                onTap: () async => await UriUtils.tryLaunch(Uri.parse(Constants.licenseUrl)),
               ),
               ListTile(
                 title: Text(t.pages.about.termsAndConditions),

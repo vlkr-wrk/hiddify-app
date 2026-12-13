@@ -1,3 +1,4 @@
+import 'package:hiddify/core/model/environment.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -234,7 +235,7 @@ class FreeSwitchNotifier extends _$FreeSwitchNotifier {
     return false;
   }
 
-  Future<void> onChange(bool value) async => state = value;
+  Future<void> onChange(bool value) async => state = !Environment.isSmartSplitWindows && value;
 }
 
 @riverpod
@@ -254,6 +255,7 @@ class FreeProfilesNotifier extends _$FreeProfilesNotifier with AppLogger {
 
   @override
   Future<List<FreeProfile>> build() async {
+    if (Environment.isSmartSplitWindows) return const <FreeProfile>[];
     final httpClient = ref.watch(httpClientProvider);
     final core = ref.watch(hiddifyCoreServiceProvider);
 

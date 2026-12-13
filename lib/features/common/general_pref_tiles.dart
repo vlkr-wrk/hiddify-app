@@ -68,6 +68,7 @@ class EnableAnalyticsPrefTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translationsProvider).requireValue;
 
+    if (Environment.isSmartSplitWindows) return const SizedBox.shrink();
     final enabled = ref.watch(analyticsControllerProvider).requireValue;
 
     return SwitchListTile.adaptive(

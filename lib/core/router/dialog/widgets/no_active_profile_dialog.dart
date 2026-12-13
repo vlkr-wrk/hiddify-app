@@ -1,3 +1,4 @@
+import 'package:hiddify/core/model/environment.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hiddify/core/localization/translations.dart';
@@ -11,9 +12,9 @@ class NoActiveProfileDialog extends HookConsumerWidget {
     final t = ref.watch(translationsProvider).requireValue;
     return AlertDialog(
       title: Text(t.dialogs.noActiveProfile.title),
-      content: Text(t.dialogs.noActiveProfile.msg),
+      content: Text(Environment.isSmartSplitWindows ? 'Добавь собственный профиль WireGuard из файла или буфера обмена, затем выбери его для подключения.' : t.dialogs.noActiveProfile.msg),
       actions: [
-        TextButton(
+        if (!Environment.isSmartSplitWindows) TextButton(
           onPressed: () async {
             await UriUtils.tryLaunch(Uri.parse(t.dialogs.noActiveProfile.helpBtn.url));
           },

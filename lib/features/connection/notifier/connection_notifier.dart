@@ -338,7 +338,7 @@ class ConnectionNotifier extends _$ConnectionNotifier with AppLogger {
       }
       await dialogs.showCustomAlertFromErr(err.present(t));
       loggy.warning(err);
-      if (err.toString().contains("panic")) {
+      if (!Environment.isSmartSplitWindows && err.toString().contains("panic")) {
         await Sentry.captureException(Exception(err.toString()));
       }
       if (!Environment.isSmartSplitWindows) await startedByUser.update(false);

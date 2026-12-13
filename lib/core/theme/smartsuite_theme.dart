@@ -126,11 +126,13 @@ class SmartAppearanceController extends StateNotifier<SmartAppearance> {
     // Proposed read-only integration point in the existing WORKSPACE user settings directory.
     // WORKSPACE owns this file; VPN never creates or edits it.
     _refresh();
-    _timer = Timer.periodic(const Duration(seconds: 3), (_) => _refresh());
+    _timer = Timer.periodic(const Duration(seconds: 15), (_) => _refresh());
   }
   final SharedPreferences _prefs;
   Timer? _timer;
   bool _reading = false;
+  DateTime? _lastFamilyModified;
+  int? _lastFamilySize;
   Future<void> _refresh() async {
     if (_reading || !mounted || !Platform.isWindows) return;
     final root = Platform.environment['LOCALAPPDATA'];
@@ -138,8 +140,18 @@ class SmartAppearanceController extends StateNotifier<SmartAppearance> {
     _reading = true;
     try {
       final file = File(p.join(root, 'WorkspaceAI', 'appearance.json'));
-      if (!await file.exists() || await file.length() > 65536) return;
+      final stat = await file.stat();
+      if (stat.type != FileSystemEntityType.file || stat.size > 65536) {
+        _lastFamilyModified = null;
+        _lastFamilySize = null;
+        return;
+      }
+      if (_lastFamilyModified == stat.modified && _lastFamilySize == stat.size) return;
       final value = smartFamilyFromJson(jsonDecode(await file.readAsString()));
+      if (value != null) {
+        _lastFamilyModified = stat.modified;
+        _lastFamilySize = stat.size;
+      }
       if (!mounted || value == null || value == state.family) return;
       await _prefs.setString('smart_appearance_family_cache', value);
       if (mounted) state = SmartAppearance(state.individual, value);
